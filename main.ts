@@ -16,7 +16,7 @@ const P = {
   minBuyers: 8, // distinct buyers in the flow window
   ticketSol: 0.6, // hard cap per entry (also capped by 1% of real reserve)
   takeProfit: 1.35,
-  stopLoss: 0.85,
+  stopLoss: 0.88,
   trailArm: 1.35,
   trailGiveback: 0.85, // exit when value falls to 85% of the peak ratio
   maxHoldSlots: 600,
