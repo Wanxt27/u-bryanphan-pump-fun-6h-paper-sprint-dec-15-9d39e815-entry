@@ -7,7 +7,7 @@ import type { Batch, BotState, OrderInput } from './vendor/makefun-bot.ts';
 // ---- tuned parameters (dev window; neighbourhood-checked before submit) ----
 const P = {
   minRealSol: 50, // only deep curves: real SOL reserve at least this
-  climbRatio: 1.28, // price vs ~300 slots ago
+  climbRatio: 1.3, // price vs ~300 slots ago
   climbWindow: 300,
   burstRatio: 1.16, // price vs ~120 slots ago
   burstWindow: 120,
