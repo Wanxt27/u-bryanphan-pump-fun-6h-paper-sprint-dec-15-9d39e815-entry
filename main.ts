@@ -6,14 +6,14 @@ import type { Batch, BotState, OrderInput } from './vendor/makefun-bot.ts';
 
 // ---- tuned parameters (dev window; neighbourhood-checked before submit) ----
 const P = {
-  minRealSol: 50, // only deep curves: real SOL reserve at least this
+  minRealSol: 35, // only deep curves: real SOL reserve at least this
   climbRatio: 1.3, // price vs ~300 slots ago
   climbWindow: 300,
   burstRatio: 1.16, // price vs ~120 slots ago
   burstWindow: 120,
   buyShare: 0.52, // buy volume share over the flow window
   flowWindow: 300,
-  minBuyers: 12, // distinct buyers in the flow window
+  minBuyers: 8, // distinct buyers in the flow window
   ticketSol: 0.6, // hard cap per entry (also capped by 1% of real reserve)
   takeProfit: 1.25,
   stopLoss: 0.85,
