@@ -6,7 +6,7 @@ import type { Batch, BotState, OrderInput } from './vendor/makefun-bot.ts';
 
 // ---- tuned parameters (dev window; neighbourhood-checked before submit) ----
 const P = {
-  minRealSol: 35, // only deep curves: real SOL reserve at least this
+  minRealSol: 50, // only deep curves: real SOL reserve at least this
   climbRatio: 1.3, // price vs ~300 slots ago
   climbWindow: 300,
   burstRatio: 1.16, // price vs ~120 slots ago
@@ -19,8 +19,8 @@ const P = {
   stopLoss: 0.85,
   trailArm: 1.25,
   trailGiveback: 0.85, // exit when value falls to 85% of the peak ratio
-  maxHoldSlots: 1000,
-  cooldownSlots: 600,
+  maxHoldSlots: 600,
+  cooldownSlots: 300,
   buySlippageBps: 300,
   sellSlippageBps: 500,
 };
