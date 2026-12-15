@@ -49,6 +49,7 @@ interface Held {
 const watch = new Map<string, MintWatch>();
 const held = new Map<string, Held>();
 const cooldownUntil = new Map<string, number>();
+const tradedOnce = new Set<string>();
 const pendingBuy = new Set<string>();
 
 function watchOf(mint: string): MintWatch {
@@ -109,6 +110,7 @@ function ingest(batch: Batch): string[] {
       }
     } else if (f.status === 'filled') {
       held.delete(f.mint);
+      tradedOnce.add(f.mint);
       cooldownUntil.set(f.mint, f.slot + P.cooldownSlots);
     } else {
       const h = held.get(f.mint);
@@ -170,7 +172,7 @@ function entryOrders(state: BotState, batch: Batch, traded: string[]): OrderInpu
   const candidates: { mint: string; score: number; ticket: number }[] = [];
 
   for (const mint of traded) {
-    if (state.positions.has(mint) || pendingBuy.has(mint)) continue;
+    if (state.positions.has(mint) || pendingBuy.has(mint) || tradedOnce.has(mint)) continue;
     if ((cooldownUntil.get(mint) ?? -1) > batch.slot) continue;
     const curve = state.curves.get(mint);
     if (!curve || curve.complete) continue;
