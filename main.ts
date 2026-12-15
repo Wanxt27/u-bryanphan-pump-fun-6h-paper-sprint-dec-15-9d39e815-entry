@@ -7,9 +7,9 @@ import type { Batch, BotState, OrderInput } from './vendor/makefun-bot.ts';
 // ---- tuned parameters (dev window; neighbourhood-checked before submit) ----
 const P = {
   minRealSol: 50, // only deep curves: real SOL reserve at least this
-  climbRatio: 1.22, // price vs ~300 slots ago
+  climbRatio: 1.3, // price vs ~300 slots ago
   climbWindow: 300,
-  burstRatio: 1.1, // price vs ~120 slots ago
+  burstRatio: 1.16, // price vs ~120 slots ago
   burstWindow: 120,
   buyShare: 0.52, // buy volume share over the flow window
   flowWindow: 300,
@@ -50,6 +50,7 @@ const watch = new Map<string, MintWatch>();
 const held = new Map<string, Held>();
 const cooldownUntil = new Map<string, number>();
 const tradedOnce = new Set<string>();
+const fillerMints = new Set<string>();
 const pendingBuy = new Set<string>();
 
 function watchOf(mint: string): MintWatch {
@@ -169,7 +170,7 @@ function entryOrders(state: BotState, batch: Batch, traded: string[]): OrderInpu
   const orders: OrderInput[] = [];
   let committed = state.committedPositionCount();
   let freeCash = Number(state.freeCashLamports()) / SOL;
-  const candidates: { mint: string; score: number; ticket: number }[] = [];
+  const candidates: { mint: string; score: number; ticket: number; filler: boolean }[] = [];
 
   for (const mint of traded) {
     if (state.positions.has(mint) || pendingBuy.has(mint) || tradedOnce.has(mint)) continue;
@@ -177,7 +178,8 @@ function entryOrders(state: BotState, batch: Batch, traded: string[]): OrderInpu
     const curve = state.curves.get(mint);
     if (!curve || curve.complete) continue;
     const realSol = Number(curve.real_quote_reserves) / SOL;
-    if (realSol < P.minRealSol) continue;
+    const filler = realSol < P.minRealSol;
+    if (realSol < 25) continue;
     const w = watch.get(mint);
     if (!w || w.creatorSold || w.prices.length < 3) continue;
     const nowPrice = w.prices[w.prices.length - 1].price;
@@ -186,7 +188,7 @@ function entryOrders(state: BotState, batch: Batch, traded: string[]): OrderInpu
     if (!climbBase || !burstBase) continue;
     const climb = nowPrice / climbBase;
     const burst = nowPrice / burstBase;
-    if (climb < P.climbRatio || burst < P.burstRatio) continue;
+    if (filler ? climb < 1.15 || burst < 1.08 : climb < P.climbRatio || burst < P.burstRatio) continue;
     let buyVol = 0;
     let sellVol = 0;
     const buyers = new Set<string>();
@@ -198,19 +200,22 @@ function entryOrders(state: BotState, batch: Batch, traded: string[]): OrderInpu
       } else sellVol += f.sol;
     }
     const total = buyVol + sellVol;
-    if (total <= 0 || buyVol / total < P.buyShare) continue;
-    if (buyers.size < P.minBuyers) continue;
+    if (total <= 0 || buyVol / total < (filler ? 0.5 : P.buyShare)) continue;
+    if (buyers.size < (filler ? 6 : P.minBuyers)) continue;
     const cap = Number(state.maxBuyLamports(mint)) / SOL;
-    const ticket = Math.min(P.ticketSol, cap);
+    const ticket = Math.min(filler ? 0.08 : P.ticketSol, cap);
     if (ticket < 0.05) continue;
-    candidates.push({ mint, score: burst * Math.min(climb, 2) * (buyVol / total), ticket });
+    candidates.push({ mint, score: (filler ? 0 : 10) + burst * Math.min(climb, 2) * (buyVol / total), ticket, filler });
   }
 
   candidates.sort((a, b) => b.score - a.score || (a.mint < b.mint ? -1 : 1));
+  let fillerOpen = [...fillerMints].filter((m) => state.positions.has(m) || pendingBuy.has(m)).length;
   for (const c of candidates) {
     if (committed >= state.hello.caps.max_open_positions) break;
+    if (c.filler && (fillerOpen >= 2 || tradedOnce.size + committed >= 24)) continue;
     if (freeCash < c.ticket + 0.01) continue;
     pendingBuy.add(c.mint);
+    if (c.filler) { fillerMints.add(c.mint); fillerOpen += 1; }
     committed += 1;
     freeCash -= c.ticket;
     orders.push({
