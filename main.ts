@@ -179,7 +179,7 @@ function entryOrders(state: BotState, batch: Batch, traded: string[]): OrderInpu
     if (!curve || curve.complete) continue;
     const realSol = Number(curve.real_quote_reserves) / SOL;
     const filler = realSol < P.minRealSol;
-    if (realSol < 25) continue;
+    if (realSol < 30) continue;
     const w = watch.get(mint);
     if (!w || w.creatorSold || w.prices.length < 3) continue;
     const nowPrice = w.prices[w.prices.length - 1].price;
@@ -188,7 +188,7 @@ function entryOrders(state: BotState, batch: Batch, traded: string[]): OrderInpu
     if (!climbBase || !burstBase) continue;
     const climb = nowPrice / climbBase;
     const burst = nowPrice / burstBase;
-    if (filler ? climb < 1.15 || burst < 1.08 : climb < P.climbRatio || burst < P.burstRatio) continue;
+    if (filler ? climb < 1.2 || burst < 1.12 : climb < P.climbRatio || burst < P.burstRatio) continue;
     let buyVol = 0;
     let sellVol = 0;
     const buyers = new Set<string>();
@@ -203,7 +203,7 @@ function entryOrders(state: BotState, batch: Batch, traded: string[]): OrderInpu
     if (total <= 0 || buyVol / total < (filler ? 0.5 : P.buyShare)) continue;
     if (buyers.size < (filler ? 6 : P.minBuyers)) continue;
     const cap = Number(state.maxBuyLamports(mint)) / SOL;
-    const ticket = Math.min(filler ? 0.08 : P.ticketSol, cap);
+    const ticket = Math.min(filler ? 0.05 : P.ticketSol, cap);
     if (ticket < 0.05) continue;
     candidates.push({ mint, score: (filler ? 0 : 10) + burst * Math.min(climb, 2) * (buyVol / total), ticket, filler });
   }
@@ -212,7 +212,7 @@ function entryOrders(state: BotState, batch: Batch, traded: string[]): OrderInpu
   let fillerOpen = [...fillerMints].filter((m) => state.positions.has(m) || pendingBuy.has(m)).length;
   for (const c of candidates) {
     if (committed >= state.hello.caps.max_open_positions) break;
-    if (c.filler && (fillerOpen >= 2 || tradedOnce.size + committed >= 24)) continue;
+    if (c.filler && (fillerOpen >= 1 || tradedOnce.size + committed >= 22)) continue;
     if (freeCash < c.ticket + 0.01) continue;
     pendingBuy.add(c.mint);
     if (c.filler) { fillerMints.add(c.mint); fillerOpen += 1; }
