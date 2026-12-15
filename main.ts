@@ -147,11 +147,12 @@ function exitOrders(state: BotState, batch: Batch): OrderInput[] {
     if (ratio > h.peakRatio) h.peakRatio = ratio;
     const curve = state.curves.get(mint);
     const stale = curve !== undefined && batch.slot - curve.reserves_slot > 400;
+    const isFiller = fillerMints.has(mint);
     const reason =
-      ratio >= P.takeProfit ||
-      ratio <= P.stopLoss ||
+      ratio >= (isFiller ? 1.15 : P.takeProfit) ||
+      ratio <= (isFiller ? 0.9 : P.stopLoss) ||
       (h.peakRatio >= P.trailArm && ratio <= h.peakRatio * P.trailGiveback) ||
-      batch.slot - h.entrySlot >= P.maxHoldSlots ||
+      batch.slot - h.entrySlot >= (isFiller ? 250 : P.maxHoldSlots) ||
       stale;
     if (reason) {
       h.selling = true;
@@ -179,7 +180,7 @@ function entryOrders(state: BotState, batch: Batch, traded: string[]): OrderInpu
     if (!curve || curve.complete) continue;
     const realSol = Number(curve.real_quote_reserves) / SOL;
     const filler = realSol < P.minRealSol;
-    if (realSol < 35) continue;
+    if (realSol < 30) continue;
     const w = watch.get(mint);
     if (!w || w.creatorSold || w.prices.length < 3) continue;
     const nowPrice = w.prices[w.prices.length - 1].price;
@@ -188,7 +189,7 @@ function entryOrders(state: BotState, batch: Batch, traded: string[]): OrderInpu
     if (!climbBase || !burstBase) continue;
     const climb = nowPrice / climbBase;
     const burst = nowPrice / burstBase;
-    if (filler ? climb < 1.25 || burst < 1.14 : climb < P.climbRatio || burst < P.burstRatio) continue;
+    if (filler ? climb < 1.2 || burst < 1.12 : climb < P.climbRatio || burst < P.burstRatio) continue;
     let buyVol = 0;
     let sellVol = 0;
     const buyers = new Set<string>();
@@ -200,8 +201,8 @@ function entryOrders(state: BotState, batch: Batch, traded: string[]): OrderInpu
       } else sellVol += f.sol;
     }
     const total = buyVol + sellVol;
-    if (total <= 0 || buyVol / total < (filler ? 0.58 : P.buyShare)) continue;
-    if (buyers.size < (filler ? 10 : P.minBuyers)) continue;
+    if (total <= 0 || buyVol / total < (filler ? 0.5 : P.buyShare)) continue;
+    if (buyers.size < (filler ? 6 : P.minBuyers)) continue;
     const cap = Number(state.maxBuyLamports(mint)) / SOL;
     const ticket = Math.min(filler ? 0.05 : P.ticketSol, cap);
     if (ticket < 0.05) continue;
